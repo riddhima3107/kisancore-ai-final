@@ -10,6 +10,7 @@ import MarketPage from "./pages/MarketPage";
 import ProfilePage from "./pages/ProfilePage";
 import { useTranslation } from "../hooks/useTranslation";
 import OfflineBanner from "./components/OfflineBanner";
+import { IS_NATIVE_APP } from "../config";
 
 export default function App() {
   const navigate = useNavigate();
@@ -29,7 +30,7 @@ export default function App() {
   const [syncToast, setSyncToast] = useState<{ show: boolean, count: number }>({ show: false, count: 0 });
 
   useEffect(() => {
-    if (!('serviceWorker' in navigator)) return;
+    if (IS_NATIVE_APP || !('serviceWorker' in navigator)) return;
 
     const handleSyncMessage = (event: MessageEvent) => {
       if (event.data && event.data.type === 'SYNC_DONE') {

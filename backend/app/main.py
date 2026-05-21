@@ -11,15 +11,15 @@ cors_origins = [o.strip() for o in settings.cors_origins.split(",") if o.strip()
 # Always allow "null" origin so standalone file:// HTML pages can reach the API
 if "null" not in cors_origins:
     cors_origins.append("null")
+# Wildcard CORS: required for Capacitor Android WebView (https://localhost) and mobile clients
 if cors_origins:
-    _allow_origins = ["*"] if "*" in cors_origins else cors_origins
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=_allow_origins,
-        # Credentials cannot be used with wildcard; disable only in that case
-        allow_credentials=_allow_origins != ["*"],
+        allow_origins=["*"],
+        allow_credentials=False,
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=["*"],
     )
 
 app.include_router(api_router, prefix=settings.api_v1_prefix)

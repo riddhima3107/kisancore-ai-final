@@ -1,9 +1,10 @@
 /// <reference types="vite/client" />
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useTranslation } from '../../hooks/useTranslation';
 import axios from 'axios';
 import { API_BASE_URL } from '../../config';
+import { fetchWeather, isLiveWeather } from '../../services/weather';
 import { Text } from '../components/Text';
 
 const Skeleton = ({ className }: { className?: string }) => (
@@ -123,6 +124,8 @@ export default function HomePage({ lang }: { lang: string }) {
   // 2. State for dashboard
   const [weatherData, setWeatherData] = useState<any>(null);
   const [weatherLoading, setWeatherLoading] = useState(true);
+  const [weatherError, setWeatherError] = useState<string | null>(null);
+  const [weatherFromCache, setWeatherFromCache] = useState(false);
   const [sensorData, setSensorData] = useState<any>({ temperature: null, humidity: null, soil_moisture: null });
   const [isLoading, setIsLoading] = useState(true);
   const [irrigation, setIrrigation] = useState<any>(null);
@@ -172,6 +175,9 @@ export default function HomePage({ lang }: { lang: string }) {
   // 3. New Farm Stats & Actions Logic
   const [activeCropsList, setActiveCropsList] = useState<any[]>([]);
   const [coords, setCoords] = useState<{lat: number, lon: number} | null>(null);
+  const [marketRegion, setMarketRegion] = useState<string>('');
+  const [marketDistrict, setMarketDistrict] = useState<string>('');
+  const [locationSource, setLocationSource] = useState<'GPS' | 'Profile' | 'Weather' | 'Default'>('Default');
   
   // High Accuracy Master Location Fetch
   useEffect(() => {
@@ -327,22 +333,30 @@ export default function HomePage({ lang }: { lang: string }) {
     };
   }, []);
 
-  useEffect(() => {
+  const loadWeather = useCallback(async () => {
     if (!coords) return;
-    
-    const fetchWeather = async () => {
-      setWeatherLoading(true);
-      try {
-        const res = await axios.get(`${API_BASE_URL}/api/v1/weather?lat=${coords.lat}&lon=${coords.lon}`);
-        setWeatherData(res.data);
-      } catch (err) {
-        console.error("Weather fetch failed", err);
-      } finally {
-        setWeatherLoading(false);
+    setWeatherLoading(true);
+    setWeatherError(null);
+    setWeatherFromCache(false);
+    try {
+      const { data, fromCache, isLive } = await fetchWeather(coords.lat, coords.lon);
+      setWeatherData(data);
+      setWeatherFromCache(fromCache);
+      if (fromCache) {
+        setWeatherError('Showing last live reading — tap Retry for fresh data.');
       }
-    };
-    fetchWeather();
+    } catch (err: any) {
+      setWeatherData(null);
+      setWeatherError(err?.message || 'Live weather unavailable. Check internet and backend API.');
+      console.error('[weather] HomePage:', err);
+    } finally {
+      setWeatherLoading(false);
+    }
   }, [coords]);
+
+  useEffect(() => {
+    loadWeather();
+  }, [loadWeather]);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -376,10 +390,6 @@ export default function HomePage({ lang }: { lang: string }) {
     return () => clearInterval(interval);
   }, []);
 
-
-  const [marketRegion, setMarketRegion] = useState<string>('');
-  const [marketDistrict, setMarketDistrict] = useState<string>('');
-  const [locationSource, setLocationSource] = useState<'GPS' | 'Profile' | 'Weather' | 'Default'>('Default');
 
   // SMART LOCATION HIERARCHY
   useEffect(() => {
@@ -735,6 +745,23 @@ export default function HomePage({ lang }: { lang: string }) {
       {/* 2. WEATHER CARD */}
       <section className="bg-blue-50 dark:bg-blue-900/10 rounded-2xl p-5 md:p-8 mb-10 shadow-sm border border-blue-200 dark:border-blue-800 animate-fade-in-up hover-lift overflow-hidden">
         <h2 className="text-base sm:text-xl text-gray-900 dark:text-white m-0 mb-6 font-black flex items-center gap-2 uppercase tracking-widest opacity-50 break-words">🌤️ {t('home_weather')}</h2>
+        {weatherError && !weatherLoading && (
+          <div className="m-0 mb-4 flex flex-wrap items-center gap-2 text-xs font-bold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 px-3 py-2 rounded-lg border border-amber-200 dark:border-amber-800">
+            <span>⚠️ {weatherError}</span>
+            <button
+              type="button"
+              onClick={loadWeather}
+              className="bg-amber-600 text-white px-3 py-1 rounded-lg text-[10px] uppercase tracking-wider"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+        {!weatherLoading && weatherData && isLiveWeather(weatherData) && !weatherFromCache && (
+          <p className="m-0 mb-4 text-xs font-bold text-green-700 dark:text-green-400 bg-green-50 dark:bg-green-900/20 px-3 py-2 rounded-lg border border-green-200 dark:border-green-800">
+            ✓ Live OpenWeather
+          </p>
+        )}
         
         <div className="flex gap-8 items-center flex-wrap mb-6">
           <div className="min-w-[200px]">
@@ -755,6 +782,11 @@ export default function HomePage({ lang }: { lang: string }) {
                   <p className="m-0 mt-1 text-blue-500 dark:text-blue-400 font-bold text-base sm:text-xl break-words leading-tight">
                     {weatherData?.condition || ""}
                   </p>
+                  {(weatherData?.city || marketDistrict) && (
+                    <p className="m-0 text-xs text-blue-400/80 font-semibold">
+                      📍 {weatherData?.city || `${marketDistrict}, ${marketRegion}`}
+                    </p>
+                  )}
                   {marketDistrict && (
                     <p className="m-0 text-xs sm:text-sm text-blue-400 font-semibold italic flex items-center gap-2 break-words">
                       📍 {marketDistrict}, {marketRegion}

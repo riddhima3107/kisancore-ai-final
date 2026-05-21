@@ -1,6 +1,3 @@
-import os
-from dotenv import load_dotenv
-load_dotenv()
 import json
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse

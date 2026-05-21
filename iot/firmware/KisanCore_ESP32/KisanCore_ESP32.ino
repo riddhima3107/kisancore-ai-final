@@ -11,7 +11,7 @@
 // ===== USER CONFIGURATION =====
 const char *WIFI_SSID = "Redmi 10A";      
 const char *WIFI_PASSWORD = "Rohan1234";
-const char *SERVER_IP = "kisancore-ai-1.onrender.com"; 
+const char *SERVER_IP = "kisancore-ai-copy.onrender.com"; 
 const int SERVER_PORT = 443;                           
 const int READ_INTERVAL = 5000;   // SET TO 5 SECONDS FOR FAST TESTING
 const int SOIL_DRY_THRESHOLD = 30; 

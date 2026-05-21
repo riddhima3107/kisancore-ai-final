@@ -1,13 +1,10 @@
-import os
 import json
 import logging
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
-from dotenv import load_dotenv
 from groq import Groq
 from app.core.settings import settings
 
-load_dotenv()
 logger = logging.getLogger(__name__)
 
 # Simple in-memory cache to prevent redundant Groq calls
